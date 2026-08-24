@@ -1,0 +1,2189 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="color-scheme" content="light dark">
+  <title>Logbook</title>
+  <style>
+    /* Color and typography tokens */
+    :root {
+      --paper: #f7f3e8;
+      --paper2: #fffdf7;
+      --ink: #25251f;
+      --muted: #746f62;
+      --line: #d9d2bf;
+      --accent: #285f50;
+      --accent2: #c9673b;
+      --danger: #b43b35;
+      --shadow: 0 10px 30px #302b1e12;
+      --grid: #e6dfcc;
+      --focus: #a4c9bd;
+      --sans: Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+      --serif: Iowan Old Style,Palatino Linotype,Book Antiqua,Palatino,Georgia,serif;
+    }
+    
+    html[data-theme="dark"] {
+      --paper: #191b18;
+      --paper2: #22241f;
+      --ink: #eeeadd;
+      --muted: #aaa596;
+      --line: #3d4037;
+      --accent: #7db8a5;
+      --accent2: #e09365;
+      --danger: #ef7770;
+      --shadow: 0 10px 30px #0005;
+      --grid: #34372f;
+      --focus: #426c60;
+    }
+    
+    * {
+      box-sizing: border-box;
+    }
+    
+    html,body {
+      margin: 0;
+      min-height: 100%;
+      background: var(--paper);
+      color: var(--ink);
+      font-family: var(--sans);
+    }
+    
+    button,input,textarea,select {
+      font: inherit;
+      color: inherit;
+    }
+    
+    button {
+      cursor: pointer;
+    }
+    
+    .hidden {
+      display: none !important;
+    }
+    
+    /* Startup and server-error states */
+    #fileGate {
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+      padding: 28px;
+      background: var(--paper);
+    }
+    
+    .gate-card {
+      max-width: 560px;
+      background: var(--paper2);
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 32px;
+      box-shadow: var(--shadow);
+    }
+    
+    .gate-card h1 {
+      font: 700 38px/1 var(--serif);
+      margin: 0 0 14px;
+    }
+    
+    .gate-card code {
+      background: var(--paper);
+      border: 1px solid var(--line);
+      padding: 3px 7px;
+      border-radius: 3px;
+    }
+    
+    .gate-card p {
+      line-height: 1.6;
+      color: var(--muted);
+    }
+    
+    #loadingScreen {
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+      color: var(--muted);
+      letter-spacing: .08em;
+    }
+    
+    .fatal {
+      max-width: 620px;
+      padding: 28px;
+      background: var(--paper2);
+      border: 1px solid var(--danger);
+      border-radius: 8px;
+      color: var(--ink);
+    }
+    
+    /* Two-pane application layout */
+    .app {
+      height: 100vh;
+      display: grid;
+      grid-template-columns: minmax(420px,1fr) minmax(650px,760px);
+      overflow: hidden;
+    }
+    
+    .notebook {
+      min-width: 0;
+      height: 100vh;
+      overflow: auto;
+      border-right: 1px solid var(--line);
+      background: linear-gradient(90deg,transparent 47px,#d56b5f33 48px,transparent 49px),repeating-linear-gradient(var(--paper2) 0,var(--paper2) 31px,var(--grid) 32px);
+      scroll-behavior: smooth;
+    }
+    
+    .dashboard {
+      height: 100vh;
+      overflow: auto;
+      background: var(--paper);
+      padding: 16px;
+      display: grid;
+      grid-template-columns: repeat(2,minmax(0,1fr));
+      gap: 12px;
+      align-content: start;
+    }
+    
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-height: 62px;
+      padding: 10px 18px 10px 64px;
+      background: color-mix(in srgb,var(--paper2) 91%,transparent);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--line);
+    }
+    
+    .brand {
+      font: 700 25px/1 var(--serif);
+      margin-right: auto;
+    }
+    
+    .status {
+      font-size: 11px;
+      letter-spacing: .1em;
+      text-transform: uppercase;
+      border: 1px solid var(--line);
+      padding: 6px 9px;
+      border-radius: 5px;
+      background: var(--paper);
+    }
+    
+    .status[data-state="saved"] {
+      color: var(--accent);
+    }
+    
+    .status[data-state="NOT SAVED"],.status[data-state="conflict"] {
+      color: var(--danger);
+      border-color: var(--danger);
+    }
+    
+    .icon-btn,.text-btn,.remove {
+      border: 1px solid var(--line);
+      background: var(--paper2);
+      border-radius: 5px;
+      min-height: 34px;
+      padding: 6px 10px;
+    }
+    
+    .icon-btn:hover,.text-btn:hover,.remove:hover {
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+    
+    .icon-btn {
+      width: 36px;
+      padding: 4px;
+      font-size: 17px;
+    }
+    
+    .remove {
+      border: 0;
+      background: transparent;
+      color: var(--muted);
+      padding: 3px 7px;
+      min-height: 28px;
+    }
+    
+    .danger:hover {
+      color: var(--danger) !important;
+      border-color: var(--danger) !important;
+    }
+    
+    #days {
+      padding: 24px 24px 80px 64px;
+      max-width: 1080px;
+      margin: auto;
+    }
+    
+    .day {
+      position: relative;
+      margin: 12px 0 56px;
+      background: color-mix(in srgb,var(--paper2) 90%,transparent);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      box-shadow: var(--shadow);
+      overflow: visible;
+    }
+    
+    .day-head {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 17px 18px;
+      border-bottom: 1px solid var(--line);
+      background: color-mix(in srgb,var(--paper) 75%,var(--paper2));
+      border-radius: 8px 8px 0 0;
+    }
+    
+    .datestamp {
+      border: 0;
+      background: none;
+      padding: 0;
+      text-align: left;
+      font: 700 24px/1.15 var(--serif);
+      color: var(--ink);
+    }
+    
+    .datestamp:hover {
+      color: var(--accent);
+    }
+    
+    .day-head .remove {
+      margin-left: auto;
+    }
+    
+    .section {
+      padding: 18px;
+      border-bottom: 1px solid var(--line);
+    }
+    
+    .section:last-child {
+      border-bottom: 0;
+    }
+    
+    .section-title {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin: 0 0 12px;
+      font-size: 11px;
+      line-height: 1;
+      text-transform: uppercase;
+      letter-spacing: .17em;
+      color: var(--muted);
+    }
+    
+    .section-title:after {
+      content: "";
+      height: 1px;
+      background: var(--line);
+      flex: 1;
+    }
+    
+    /* Notebook entry controls */
+    input,textarea,select {
+      border: 1px solid transparent;
+      border-bottom-color: var(--line);
+      background: transparent;
+      border-radius: 3px;
+      padding: 7px 6px;
+      min-width: 0;
+      outline: none;
+    }
+    
+    input:focus,textarea:focus,select:focus {
+      border-color: var(--focus);
+      box-shadow: 0 0 0 3px color-mix(in srgb,var(--focus) 25%,transparent);
+      background: var(--paper2);
+    }
+    
+    input.invalid,textarea.invalid {
+      border-color: var(--danger);
+      text-decoration: underline wavy var(--danger);
+      text-underline-offset: 3px;
+      background: color-mix(in srgb,var(--danger) 7%,transparent);
+    }
+    
+    input::placeholder,textarea::placeholder {
+      color: color-mix(in srgb,var(--muted) 70%,transparent);
+    }
+    
+    .weight-input {
+      font: 700 26px/1 var(--serif);
+      width: 160px;
+    }
+    
+    .food-table {
+      display: grid;
+      grid-template-columns: minmax(140px,1fr) repeat(5,minmax(58px,75px)) 65px 30px;
+      gap: 4px;
+      align-items: center;
+      overflow-x: auto;
+    }
+    
+    .colhead {
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: .08em;
+      color: var(--muted);
+      padding: 0 6px;
+    }
+    
+    .food-row {
+      display: contents;
+    }
+    
+    .food-row input {
+      text-align: right;
+    }
+    
+    .food-row .name {
+      text-align: left;
+    }
+    
+    .quick-wrap {
+      position: relative;
+      margin-top: 12px;
+    }
+    
+    .quick {
+      width: 100%;
+      border: 1px dashed var(--line);
+      border-radius: 5px;
+      padding: 10px 11px;
+      background: color-mix(in srgb,var(--paper) 60%,transparent);
+      font-family: ui-monospace,SFMono-Regular,Menlo,monospace;
+      font-size: 13px;
+    }
+    
+    .quick:focus {
+      border-style: solid;
+    }
+    
+    .exercise-row {
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      padding: 9px;
+      margin: 8px 0;
+      background: color-mix(in srgb,var(--paper2) 72%,transparent);
+    }
+    
+    .exercise-top {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+    }
+    
+    .exercise-top .name {
+      flex: 1;
+    }
+    
+    .sets {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 7px;
+    }
+    
+    .set {
+      display: flex;
+      align-items: center;
+      border: 1px solid var(--line);
+      border-radius: 4px;
+      background: var(--paper2);
+      padding-left: 5px;
+    }
+    
+    .set input {
+      width: 64px;
+      border: 0;
+      text-align: center;
+      padding: 6px 3px;
+    }
+    
+    .set .colon {
+      color: var(--muted);
+    }
+    
+    .set .remove {
+      padding: 2px 5px;
+    }
+    
+    .add-set,.add-note {
+      border: 1px dashed var(--line);
+      background: transparent;
+      border-radius: 4px;
+      color: var(--muted);
+      padding: 6px 9px;
+    }
+    
+    .add-set:hover,.add-note:hover {
+      color: var(--accent);
+      border-color: var(--accent);
+    }
+    
+    .notes-list {
+      display: grid;
+      gap: 6px;
+    }
+    
+    .note-row {
+      display: flex;
+      gap: 6px;
+      align-items: start;
+    }
+    
+    .note-row textarea {
+      flex: 1;
+      resize: vertical;
+      min-height: 39px;
+      line-height: 1.35;
+    }
+    
+    .empty-hint {
+      color: var(--muted);
+      font-size: 13px;
+      font-style: italic;
+      padding: 4px 0;
+    }
+    
+    /* Autocomplete menu */
+    .autocomplete {
+      position: fixed;
+      z-index: 1000;
+      width: 260px;
+      max-height: 184px;
+      overflow: auto;
+      background: var(--paper2);
+      border: 1px solid var(--line);
+      border-radius: 5px;
+      box-shadow: 0 12px 35px #0003;
+      padding: 5px;
+    }
+    
+    .autocomplete button {
+      display: block;
+      width: 100%;
+      border: 0;
+      border-radius: 3px;
+      background: transparent;
+      text-align: left;
+      padding: 8px 9px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    
+    .autocomplete button.active,.autocomplete button:hover {
+      background: color-mix(in srgb,var(--accent) 16%,transparent);
+      color: var(--accent);
+    }
+    
+    /* Dashboard cards and charts */
+    .dash-head {
+      grid-column: 1/-1;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin: 2px;
+    }
+    
+    .dash-head h2 {
+      font: 700 23px/1 var(--serif);
+      margin: 0;
+    }
+    
+    .range-button {
+      border: 1px solid var(--line);
+      border-radius: 5px;
+      background: var(--paper2);
+      padding: 6px 10px;
+      font-size: 11px;
+      color: var(--muted);
+      letter-spacing: .08em;
+      text-transform: uppercase;
+    }
+    
+    .range-button:hover,.range-button:focus-visible {
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+    
+    .plot-card {
+      position: relative;
+      background: var(--paper2);
+      border: 1px solid var(--line);
+      border-radius: 7px;
+      padding: 12px;
+      box-shadow: var(--shadow);
+    }
+    
+    .plot-head {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      margin-bottom: 7px;
+      min-height: 28px;
+    }
+    
+    .plot-head h3 {
+      font: 700 16px/1 var(--serif);
+      margin: 0 auto 0 0;
+    }
+    
+    .plot-head select {
+      font-size: 11px;
+      padding: 4px;
+      border: 1px solid var(--line);
+      background: var(--paper);
+      max-width: 110px;
+    }
+    
+    .exercise-card .plot-head {
+      flex-wrap: wrap;
+    }
+    
+    .exercise-card .plot-head h3 {
+      width: 100%;
+    }
+    
+    .exercise-card .plot-head select {
+      flex: 1 1 85px;
+      max-width: none;
+    }
+    
+    .plot-card canvas {
+      display: block;
+      width: 100%;
+      height: 155px;
+    }
+    
+    .plot-empty {
+      position: absolute;
+      inset: 58px 12px 12px;
+      display: grid;
+      place-items: center;
+      color: var(--muted);
+      font-size: 12px;
+      pointer-events: none;
+    }
+    
+    .exercise-card .plot-empty {
+      inset: 96px 12px 12px;
+    }
+    
+    .tooltip {
+      position: absolute;
+      z-index: 4;
+      pointer-events: none;
+      background: var(--ink);
+      color: var(--paper2);
+      border-radius: 4px;
+      padding: 6px 8px;
+      font-size: 11px;
+      white-space: nowrap;
+      transform: translate(-50%,-110%);
+      box-shadow: 0 4px 16px #0004;
+    }
+    
+    .kbd {
+      grid-column: 1/-1;
+      margin-top: 3px;
+      border-top: 1px solid var(--line);
+      padding: 13px 4px;
+      color: var(--muted);
+      font-size: 11px;
+      line-height: 1.65;
+    }
+    
+    .kbd kbd {
+      border: 1px solid var(--line);
+      border-bottom-width: 2px;
+      border-radius: 3px;
+      padding: 1px 4px;
+      background: var(--paper2);
+      color: var(--ink);
+    }
+    
+    /* Dialogs */
+    dialog {
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: var(--paper2);
+      color: var(--ink);
+      padding: 0;
+      box-shadow: 0 24px 80px #0007;
+      max-width: 510px;
+      width: calc(100% - 32px);
+    }
+    
+    dialog::backdrop {
+      background: #12120e99;
+      backdrop-filter: blur(3px);
+    }
+    
+    .modal {
+      padding: 24px;
+    }
+    
+    .modal h2 {
+      font: 700 25px/1.1 var(--serif);
+      margin: 0 0 10px;
+    }
+    
+    .modal p {
+      color: var(--muted);
+      line-height: 1.5;
+    }
+    
+    .modal-actions {
+      display: flex;
+      gap: 9px;
+      justify-content: flex-end;
+      margin-top: 20px;
+    }
+    
+    .modal-actions .primary {
+      background: var(--accent);
+      color: var(--paper2);
+      border-color: var(--accent);
+    }
+    
+    .range-presets {
+      display: grid;
+      grid-template-columns: repeat(2,1fr);
+      gap: 8px;
+      margin: 18px 0;
+    }
+    
+    .range-presets button {
+      border: 1px solid var(--line);
+      background: var(--paper);
+      border-radius: 5px;
+      padding: 9px;
+    }
+    
+    .range-presets button:hover {
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+    
+    .range-fields {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+    
+    .range-fields label {
+      display: grid;
+      gap: 5px;
+      color: var(--muted);
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: .08em;
+    }
+    
+    .range-fields input {
+      border: 1px solid var(--line);
+      background: var(--paper);
+      width: 100%;
+    }
+    
+    .range-error {
+      min-height: 18px;
+      margin: 8px 0 0 !important;
+      color: var(--danger) !important;
+      font-size: 12px;
+    }
+    
+    /* Responsive layouts */
+    @media (max-width:1120px) {
+      .app {
+        height: auto;
+        min-height: 100vh;
+        display: block;
+        overflow: visible;
+      }
+      .notebook {
+        height: auto;
+        max-height: none;
+        overflow: visible;
+        border-right: 0;
+      }
+      .dashboard {
+        height: auto;
+        overflow: visible;
+        grid-template-columns: 1fr 1fr;
+        gap: 10px;
+        padding: 14px;
+      }
+      .topbar {
+        padding-left: 18px;
+      }
+      .brand {
+        font-size: 22px;
+      }
+      #days {
+        padding-left: 20px;
+        padding-right: 20px;
+      }
+      .food-table {
+        grid-template-columns: minmax(120px,1fr) repeat(5,58px) 56px 30px;
+        overflow-x: auto;
+      }
+      .notebook {
+        background: repeating-linear-gradient(var(--paper2) 0,var(--paper2) 31px,var(--grid) 32px);
+      }
+    }
+    
+    @media (max-width:520px) {
+      .dashboard {
+        grid-template-columns: 1fr;
+      }
+      .topbar {
+        flex-wrap: wrap;
+      }
+      .brand {
+        width: 100%;
+        margin-bottom: 3px;
+      }
+      .status {
+        margin-right: auto;
+      }
+      #days {
+        padding: 14px 10px 50px;
+      }
+      .day {
+        margin-bottom: 34px;
+      }
+      .day-head,.section {
+        padding: 14px;
+      }
+      .datestamp {
+        font-size: 21px;
+      }
+      .food-table {
+        display: block;
+      }
+      .colhead {
+        display: none;
+      }
+      .food-row {
+        display: grid;
+        grid-template-columns: 1fr 1fr 1fr;
+        gap: 4px;
+        border-bottom: 1px solid var(--line);
+        padding: 7px 0;
+      }
+      .food-row .name {
+        grid-column: 1/3;
+      }
+      .food-row .remove {
+        grid-column: 3;
+        grid-row: 1;
+      }
+      .food-row input:before {
+        content: attr(aria-label);
+      }
+      .exercise-top {
+        align-items: flex-start;
+      }
+      .sets {
+        gap: 4px;
+      }
+      .plot-card canvas {
+        height: 175px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <section id="fileGate" class="hidden">
+    <div class="gate-card">
+      <h1>Logbook needs its server.</h1>
+      <p>This page cannot save when opened directly from disk. In this folder, run <code>python3 logbook_server.py</code>, then open <code>http://127.0.0.1:8765</code>.</p>
+      <p>No data has been loaded or changed.</p>
+    </div>
+  </section>
+
+  <div id="loadingScreen">LOADING LOGBOOK…</div>
+
+  <main id="app" class="app hidden">
+    <section class="notebook" id="notebook" aria-label="Daily notebook">
+      <header class="topbar">
+        <div class="brand">Logbook</div>
+        <span id="status" class="status" data-state="loading…">loading…</span>
+        <button id="themeButton" class="icon-btn" title="Theme: click to pin; Shift-click for system setting" aria-label="Change theme">◐</button>
+        <button id="exportButton" class="text-btn">Export</button>
+        <button id="importButton" class="text-btn">Import</button>
+        <input id="importFile" class="hidden" type="file" accept="application/json,.json">
+      </header>
+      <div id="days"></div>
+    </section>
+
+    <aside class="dashboard" aria-label="Progress dashboard">
+      <div class="dash-head">
+        <h2>Progress</h2>
+        <button id="rangeButton" class="range-button" type="button" aria-haspopup="dialog">all dates</button>
+      </div>
+
+      <article class="plot-card">
+        <div class="plot-head"><h3>Weight</h3></div>
+        <canvas id="weightPlot"></canvas>
+        <div class="plot-empty hidden">No valid weight entries yet</div>
+        <div class="tooltip hidden"></div>
+      </article>
+
+      <article class="plot-card">
+        <div class="plot-head"><h3>Calories</h3></div>
+        <canvas id="calPlot"></canvas>
+        <div class="plot-empty hidden">No recorded calories yet</div>
+        <div class="tooltip hidden"></div>
+      </article>
+
+      <article class="plot-card">
+        <div class="plot-head"><h3>Protein</h3></div>
+        <canvas id="proteinPlot"></canvas>
+        <div class="plot-empty hidden">No recorded protein yet</div>
+        <div class="tooltip hidden"></div>
+      </article>
+
+      <article class="plot-card">
+        <div class="plot-head"><h3>Fiber</h3></div>
+        <canvas id="fiberPlot"></canvas>
+        <div class="plot-empty hidden">No recorded fiber yet</div>
+        <div class="tooltip hidden"></div>
+      </article>
+
+      <article class="plot-card exercise-card">
+        <div class="plot-head">
+          <h3>Exercise 1</h3>
+          <select id="exPicker1" aria-label="Exercise for first chart"></select>
+          <select id="opPicker1" aria-label="Operation for first chart">
+            <option value="localmax">daily max</option>
+            <option value="localmin">daily min</option>
+            <option value="max">running max</option>
+            <option value="min">running min</option>
+          </select>
+          <select id="axPicker1" aria-label="Metric for first chart">
+            <option value="w">weight / distance</option>
+            <option value="r">reps / time</option>
+          </select>
+        </div>
+        <canvas id="exercisePlot1"></canvas>
+        <div class="plot-empty hidden">Choose an exercise with valid sets</div>
+        <div class="tooltip hidden"></div>
+      </article>
+
+      <article class="plot-card exercise-card">
+        <div class="plot-head">
+          <h3>Exercise 2</h3>
+          <select id="exPicker2" aria-label="Exercise for second chart"></select>
+          <select id="opPicker2" aria-label="Operation for second chart">
+            <option value="localmax">daily max</option>
+            <option value="localmin">daily min</option>
+            <option value="max">running max</option>
+            <option value="min">running min</option>
+          </select>
+          <select id="axPicker2" aria-label="Metric for second chart">
+            <option value="w">weight / distance</option>
+            <option value="r">reps / time</option>
+          </select>
+        </div>
+        <canvas id="exercisePlot2"></canvas>
+        <div class="plot-empty hidden">Choose an exercise with valid sets</div>
+        <div class="tooltip hidden"></div>
+      </article>
+
+      <div class="kbd">
+        <kbd>Shift</kbd> + <kbd>Enter</kbd> new day · <kbd>Enter</kbd> commits quick add · click a date to edit it</div>
+    </aside>
+  </main>
+
+  <div id="autocomplete" class="autocomplete hidden" role="listbox"></div>
+
+  <dialog id="rangeDialog">
+    <form class="modal" method="dialog">
+      <h2>Chart date range</h2>
+      <p>Choose a preset or enter exact start and end dates. The range applies to every plot.</p>
+      <div class="range-presets">
+        <button type="button" data-range="all">All dates</button>
+        <button type="button" data-range="30">Last 30 days</button>
+        <button type="button" data-range="90">Last 90 days</button>
+        <button type="button" data-range="365">Last year</button>
+      </div>
+      <div class="range-fields">
+        <label>From<input id="rangeFrom" type="date"></label>
+        <label>To<input id="rangeTo" type="date"></label>
+      </div>
+      <p id="rangeError" class="range-error" aria-live="polite"></p>
+      <div class="modal-actions">
+        <button class="text-btn" value="cancel">Cancel</button>
+        <button id="applyRange" class="text-btn primary" type="button">Apply range</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="conflictDialog">
+    <div class="modal">
+      <h2>Another copy was saved</h2>
+      <p>This logbook changed in another tab or device. Load that saved copy, or keep this copy and save it over the newer version.</p>
+      <div class="modal-actions">
+        <button id="loadTheirs" class="text-btn">Load their copy</button>
+        <button id="keepMine" class="text-btn primary">Keep mine</button>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog id="messageDialog">
+    <div class="modal">
+      <h2 id="messageTitle">Logbook</h2>
+      <p id="messageText"></p>
+      <div class="modal-actions">
+        <button id="messageOk" class="text-btn primary">OK</button>
+      </div>
+    </div>
+  </dialog>
+
+<script>
+(() => {
+  'use strict';
+
+  // Application state and document model
+  const VERSION = 3,
+    $ = s => document.querySelector(s),
+    $$ = s => [...document.querySelectorAll(s)];
+  const els = {
+    app: $('#app'),
+    loading: $('#loadingScreen'),
+    days: $('#days'),
+    notebook: $('#notebook'),
+    status: $('#status'),
+    ac: $('#autocomplete'),
+    conflict: $('#conflictDialog')
+  };
+  let doc = null,
+    baseRev = 0,
+    loaded = false,
+    dirty = false,
+    saving = false,
+    changedDuringSave = false,
+    retryTimer = null,
+    retryMs = 1000,
+    plotTimer = null,
+    saveTimer = null,
+    conflictCopy = null;
+  let chartRange = {
+      mode: 'all'
+    },
+    rangeRolloverTimer = null;
+  let ac = {
+    input: null,
+    items: [],
+    index: -1,
+    onPick: null
+  };
+  const invalid = new WeakSet();
+  const systemDark = matchMedia('(prefers-color-scheme: dark)');
+  function today() {
+    const d = new Date(),
+      p = n => String(n).padStart(2, '0');
+    return `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}`;
+  }
+  function emptyDay(date = today()) {
+    return {
+      date,
+      weight: null,
+      food: [],
+      ex: [],
+      notes: []
+    };
+  }
+  function emptyDoc() {
+    return {
+      app: 'logbook',
+      version: VERSION,
+      rev: 0,
+      saved: null,
+      prefs: {
+        theme: 'auto',
+        dash: {
+          ex: '',
+          op: 'localmax',
+          ax: 'w',
+          ex2: '',
+          op2: 'localmax',
+          ax2: 'r',
+          range: {
+            mode: 'all'
+          }
+        }
+      },
+      days: [emptyDay()]
+    };
+  }
+  function isNum(v) {
+    return typeof v === 'number' && Number.isFinite(v);
+  }
+  function readNumber(value, {
+    blank = null
+  } = {}) {
+    const s = String(value).trim();
+    if (!s) return {
+      value: blank,
+      valid: true
+    };
+    const n = Number(s);
+    return {
+      value: n,
+      valid: Number.isFinite(n)
+    };
+  }
+  function setInvalid(input, bad) {
+    input.classList.toggle('invalid', bad);
+    input.setAttribute('aria-invalid', bad ? 'true' : 'false');
+    bad ? invalid.add(input) : invalid.delete(input);
+  }
+  function displayDate(s) {
+    const d = new Date(+s.slice(0, 4), +s.slice(4, 6) - 1, +s.slice(6, 8));
+    const n = d.getDate(),
+      suffix = n % 10 === 1 && n !== 11 ? 'st' : n % 10 === 2 && n !== 12 ? 'nd' : n % 10 === 3 && n !== 13 ? 'rd' : 'th';
+    return `${d.toLocaleString(undefined, {
+      month: 'long'
+    })} ${n}${suffix}, ${d.getFullYear()}`;
+  }
+  function validDate(s) {
+    if (!/^\d{8}$/.test(s)) return false;
+    const d = new Date(+s.slice(0, 4), +s.slice(4, 6) - 1, +s.slice(6, 8));
+    return d.getFullYear() === +s.slice(0, 4) && d.getMonth() === +s.slice(4, 6) - 1 && d.getDate() === +s.slice(6, 8);
+  }
+  function validateDocument(x) {
+    if (!x || x.app !== 'logbook' || x.version !== VERSION || !Array.isArray(x.days)) throw new Error(`Expected a Logbook schema version ${VERSION} file.`);
+    const dash = x?.prefs?.dash;
+    if (!x.prefs || !['auto', 'light', 'dark'].includes(x.prefs.theme) || !dash || !['max', 'min', 'localmax', 'localmin'].includes(dash.op) || !['max', 'min', 'localmax', 'localmin'].includes(dash.op2 ?? 'localmax') || !['w', 'r'].includes(dash.ax) || !['w', 'r'].includes(dash.ax2 ?? 'r')) throw new Error('The file has invalid preferences.');
+    const range = dash.range;
+    if (range && (!['all', '30', '90', '365', 'custom'].includes(range.mode) || range.mode === 'custom' && (!validDate(range.from) || !validDate(range.to) || range.from > range.to))) throw new Error('The file has an invalid chart range preference.');
+    const seen = new Set();
+    for (const d of x.days) {
+      if (!d || !validDate(d.date) || seen.has(d.date) || !Array.isArray(d.food) || !Array.isArray(d.ex) || !Array.isArray(d.notes) || d.weight !== null && !isNum(d.weight)) throw new Error('The file contains an invalid or duplicate day.');
+      seen.add(d.date);
+      for (const f of d.food) {
+        if (!f || typeof f.name !== 'string' || !isNum(f.scale) || ['cal', 'protein', 'carbs', 'fat', 'fiber'].some(k => k in f && !isNum(f[k]))) throw new Error(`Invalid food row on ${d.date}.`);
+      }
+      for (const ex of d.ex) {
+        if (!ex || typeof ex.name !== 'string' || !Array.isArray(ex.sets) || ex.sets.some(s => !s || !isNum(s.w) && !isNum(s.r) || 'w' in s && !isNum(s.w) || 'r' in s && !isNum(s.r))) throw new Error(`Invalid exercise row on ${d.date}.`);
+      }
+      if (d.notes.some(n => typeof n !== 'string')) throw new Error(`Invalid note on ${d.date}.`);
+    }
+    return true;
+  }
+  function esc(s) {
+    return String(s ?? '').replace(/[&<>"']/g, c => ({
+      '&': '&amp;',
+      '<': '&lt;',
+      '>': '&gt;',
+      '"': '&quot;',
+      "'": '&#39;'
+    })[c]);
+  }
+  function setStatus(value) {
+    els.status.textContent = value;
+    els.status.dataset.state = value;
+  }
+  function message(title, text) {
+    $('#messageTitle').textContent = title;
+    $('#messageText').textContent = text;
+    $('#messageDialog').showModal();
+  }
+  $('#messageOk').onclick = () => $('#messageDialog').close();
+  function applyTheme() {
+    const pref = doc?.prefs?.theme || 'auto',
+      dark = pref === 'dark' || pref === 'auto' && systemDark.matches;
+    document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+    $('#themeButton').title = `Theme: ${pref}. Click to pin; Shift-click to follow system.`;
+    drawAllPlots();
+  }
+  systemDark.addEventListener('change', () => {
+    if (!doc || doc.prefs.theme === 'auto') applyTheme();
+  });
+  $('#themeButton').onclick = e => {
+    if (!doc) return;
+    if (e.shiftKey) doc.prefs.theme = 'auto';else {
+      const now = document.documentElement.dataset.theme;
+      doc.prefs.theme = now === 'dark' ? 'light' : 'dark';
+    }
+    applyTheme();
+    changed();
+  };
+  function foodMemory() {
+    const map = new Map();
+    for (const day of [...doc.days].sort((a, b) => b.date.localeCompare(a.date))) {
+      for (const row of [...day.food].reverse()) {
+        const key = row.name.trim().toLowerCase();
+        if (key && !map.has(key)) map.set(key, {
+          name: row.name,
+          cal: row.cal,
+          protein: row.protein,
+          carbs: row.carbs,
+          fat: row.fat,
+          fiber: row.fiber
+        });
+      }
+    }
+    return [...map.values()];
+  }
+  function exMemory() {
+    const seen = new Set(),
+      out = [];
+    for (const day of [...doc.days].sort((a, b) => b.date.localeCompare(a.date))) {
+      for (const row of [...day.ex].reverse()) {
+        const key = row.name.trim().toLowerCase();
+        if (key && !seen.has(key)) {
+          seen.add(key);
+          out.push({
+            name: row.name
+          });
+        }
+      }
+    }
+    return out;
+  }
+  function autocomplete(input, type, onPick, queryFn) {
+    input.addEventListener('focus', () => openAC(input, type, onPick, queryFn));
+    input.addEventListener('input', () => openAC(input, type, onPick, queryFn));
+    input.addEventListener('keydown', acKey);
+    input.addEventListener('blur', () => setTimeout(() => {
+      if (ac.input === input) closeAC();
+    }, 130));
+  }
+  // Autocomplete
+  function openAC(input, type, onPick, queryFn) {
+    const source = type === 'food' ? foodMemory() : exMemory(),
+      q = (queryFn ? queryFn(input.value) : input.value).trim().toLowerCase();
+    const items = source.filter(x => x.name.toLowerCase().startsWith(q)).slice(0, 12);
+    if (!items.length || !input.matches(':focus')) {
+      closeAC();
+      return;
+    }
+    ac = {
+      input,
+      items,
+      index: 0,
+      onPick
+    };
+    els.ac.innerHTML = items.map((x, i) => `<button type="button" role="option" data-i="${i}" class="${i === 0 ? 'active' : ''}">${esc(x.name)}</button>`).join('');
+    for (const b of els.ac.children) b.onmousedown = e => {
+      e.preventDefault();
+      pickAC(+b.dataset.i);
+    };
+    placeAC(input);
+    els.ac.classList.remove('hidden');
+  }
+  function placeAC(input) {
+    const r = input.getBoundingClientRect(),
+      h = Math.min(184, ac.items.length * 38 + 10),
+      above = innerHeight - r.bottom < h + 12;
+    els.ac.style.left = `${Math.max(6, Math.min(innerWidth - 266, r.left))}px`;
+    els.ac.style.top = `${above ? Math.max(6, r.top - h - 4) : r.bottom + 4}px`;
+  }
+  function closeAC() {
+    els.ac.classList.add('hidden');
+    ac = {
+      input: null,
+      items: [],
+      index: -1,
+      onPick: null
+    };
+  }
+  function refreshACSelection() {
+    [...els.ac.children].forEach((x, i) => x.classList.toggle('active', i === ac.index));
+    els.ac.children[ac.index]?.scrollIntoView({
+      block: 'nearest'
+    });
+  }
+  function acKey(e) {
+    if (els.ac.classList.contains('hidden')) return;
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      ac.index = (ac.index + 1) % ac.items.length;
+      refreshACSelection();
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      ac.index = (ac.index - 1 + ac.items.length) % ac.items.length;
+      refreshACSelection();
+    } else if (e.key === 'Escape') {
+      e.preventDefault();
+      closeAC();
+    } else if ((e.key === 'Enter' || e.key === 'Tab') && ac.index >= 0) {
+      if (e.key === 'Enter') e.preventDefault();
+      pickAC(ac.index);
+    }
+  }
+  function pickAC(i) {
+    const item = ac.items[i],
+      fn = ac.onPick;
+    closeAC();
+    fn?.(item);
+  }
+  addEventListener('scroll', () => {
+    if (ac.input) placeAC(ac.input);
+  }, true);
+  addEventListener('resize', () => {
+    if (ac.input) placeAC(ac.input);
+  });
+  // Notebook rendering and incremental row updates
+  function inputEl(value, label, cls = '') {
+    return `<input class="${cls}" aria-label="${label}" inputmode="decimal" autocomplete="off" value="${isNum(value) ? esc(value) : ''}">`;
+  }
+  function foodRowHtml(row, ri) {
+    return `<div class="food-row" data-ri="${ri}"><input class="name" aria-label="Food name" autocomplete="off" value="${esc(row.name)}">${inputEl(row.cal, 'Calories')}${inputEl(row.protein, 'Protein')}${inputEl(row.carbs, 'Carbs')}${inputEl(row.fat, 'Fat')}${inputEl(row.fiber, 'Fiber')}${inputEl(row.scale ?? 1, 'Scale')}<button class="remove remove-food" type="button" aria-label="Remove food">×</button></div>`;
+  }
+  function setHtml(set, si) {
+    return `<span class="set" data-si="${si}">${inputEl(set.w, 'Weight or distance', 'set-w')}<span class="colon">:</span>${inputEl(set.r, 'Reps or time', 'set-r')}<button class="remove remove-set" type="button" aria-label="Remove set">×</button></span>`;
+  }
+  function exerciseRowHtml(row, ri) {
+    return `<div class="exercise-row" data-ri="${ri}"><div class="exercise-top"><input class="name ex-name" aria-label="Exercise name" autocomplete="off" value="${esc(row.name)}"><button class="remove remove-ex" type="button" aria-label="Remove exercise">×</button></div><div class="sets">${row.sets.map(setHtml).join('')}<button class="add-set" type="button">+ set</button></div></div>`;
+  }
+  function noteRowHtml(note, ni) {
+    return `<div class="note-row" data-ni="${ni}"><textarea rows="1" aria-label="Note">${esc(note)}</textarea><button class="remove remove-note" type="button" aria-label="Remove note">×</button></div>`;
+  }
+  function render({
+    focusId = null,
+    scrollDate = null
+  } = {}) {
+    if (!doc) return;
+    doc.days.sort((a, b) => a.date.localeCompare(b.date));
+    els.days.innerHTML = doc.days.map((day, di) => `
+        <article class="day" id="day-${day.date}" data-di="${di}">
+          <header class="day-head"><button class="datestamp" type="button">${esc(displayDate(day.date))}</button><button class="remove danger delete-day" type="button" aria-label="Delete ${esc(day.date)}">Delete day</button></header>
+          <section class="section weight"><h2 class="section-title">Weight</h2>${inputEl(day.weight, 'Weight', 'weight-input')}</section>
+          <section class="section food"><h2 class="section-title">Food</h2>
+            <div class="food-table"><div class="colhead">Name</div><div class="colhead">Cal</div><div class="colhead">Protein</div><div class="colhead">Carbs</div><div class="colhead">Fat</div><div class="colhead">Fiber</div><div class="colhead">Scale</div><div></div>
+            ${day.food.map(foodRowHtml).join('')}</div>
+            <div class="quick-wrap"><input class="quick food-quick" aria-label="Quick add food" autocomplete="off" placeholder="oatmeal cal:150 protein:5 carbs:27 fat:3 fiber:4 1.5x"></div>
+          </section>
+          <section class="section exercise"><h2 class="section-title">Exercise</h2>
+            <div class="exercise-list">${day.ex.map(exerciseRowHtml).join('')}</div>
+            <div class="quick-wrap"><input class="quick ex-quick" aria-label="Quick add exercise" autocomplete="off" placeholder="bench press 135:8 155:6 155:5"></div>
+          </section>
+          <section class="section notes"><h2 class="section-title">Notes</h2><div class="notes-list">${day.notes.map(noteRowHtml).join('')}</div><button class="add-note" type="button">+ note</button></section>
+        </article>`).join('');
+    bindDays();
+    updatePickers();
+    drawAllPlots();
+    if (focusId) requestAnimationFrame(() => document.querySelector(focusId)?.focus());
+    if (scrollDate) requestAnimationFrame(() => document.querySelector(`#day-${scrollDate}`)?.scrollIntoView({
+      behavior: 'smooth',
+      block: 'center'
+    }));
+  }
+  function bindFoodRow(rowEl, day) {
+    const row = day.food[+rowEl.dataset.ri],
+      fields = [...rowEl.querySelectorAll('input')],
+      keys = ['name', 'cal', 'protein', 'carbs', 'fat', 'fiber', 'scale'];
+    fields.forEach((input, i) => {
+      if (i === 0) {
+        input.oninput = () => {
+          row.name = input.value;
+          changed();
+        };
+        autocomplete(input, 'food', item => {
+          Object.assign(row, item);
+          fields[0].value = row.name;
+          for (let j = 1; j < 6; j++) fields[j].value = isNum(row[keys[j]]) ? row[keys[j]] : '';
+          changed();
+        });
+      } else input.oninput = () => {
+        const r = readNumber(input.value, {
+          blank: i === 6 ? 1 : undefined
+        });
+        setInvalid(input, !r.valid);
+        if (r.valid) {
+          if (r.value === undefined) delete row[keys[i]];else row[keys[i]] = r.value;
+        }
+        changed();
+      };
+    });
+    rowEl.querySelector('.remove-food').onclick = () => {
+      day.food.splice(+rowEl.dataset.ri, 1);
+      render();
+      changed();
+    };
+  }
+  function reindexSets(rowEl) {
+    rowEl.querySelectorAll('.set').forEach((setEl, si) => setEl.dataset.si = si);
+  }
+  function bindSet(setEl, row, rowEl, day) {
+    const set = row.sets[+setEl.dataset.si];
+    ['w', 'r'].forEach((key, i) => {
+      const input = setEl.querySelector(i ? '.set-r' : '.set-w');
+      input.oninput = () => {
+        const r = readNumber(input.value, {
+          blank: undefined
+        });
+        setInvalid(input, !r.valid);
+        if (r.valid) {
+          if (r.value === undefined) delete set[key];else set[key] = r.value;
+        }
+        changed();
+      };
+      input.onkeydown = e => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          input.blur();
+        }
+      };
+    });
+    setEl.querySelector('.remove-set').onclick = () => {
+      row.sets.splice(+setEl.dataset.si, 1);
+      setEl.remove();
+      reindexSets(rowEl);
+      changed();
+    };
+  }
+  function bindExerciseRow(rowEl, day) {
+    const row = day.ex[+rowEl.dataset.ri],
+      name = rowEl.querySelector('.ex-name');
+    name.oninput = () => {
+      row.name = name.value;
+      changed();
+    };
+    autocomplete(name, 'ex', item => {
+      row.name = item.name;
+      name.value = item.name;
+      changed();
+    });
+    rowEl.querySelector('.remove-ex').onclick = () => {
+      day.ex.splice(+rowEl.dataset.ri, 1);
+      render();
+      changed();
+    };
+    rowEl.querySelector('.add-set').onclick = () => addSet(day, +rowEl.dataset.ri);
+    rowEl.querySelectorAll('.set').forEach(setEl => bindSet(setEl, row, rowEl, day));
+  }
+  function appendFoodRow(day) {
+    const table = document.querySelector(`#day-${day.date} .food-table`),
+      ri = day.food.length - 1;
+    table.insertAdjacentHTML('beforeend', foodRowHtml(day.food[ri], ri));
+    bindFoodRow(table.lastElementChild, day);
+  }
+  function appendExerciseRow(day) {
+    const list = document.querySelector(`#day-${day.date} .exercise-list`),
+      ri = day.ex.length - 1;
+    list.insertAdjacentHTML('beforeend', exerciseRowHtml(day.ex[ri], ri));
+    bindExerciseRow(list.lastElementChild, day);
+    updatePickers();
+  }
+  function reindexNotes(list) {
+    [...list.children].forEach((row, ni) => row.dataset.ni = ni);
+  }
+  function bindNoteRow(row, day) {
+    const ta = row.querySelector('textarea');
+    ta.oninput = () => {
+      day.notes[+row.dataset.ni] = ta.value;
+      autoGrow(ta);
+      changed();
+    };
+    ta.onkeydown = e => {
+      if (e.key === 'Enter' && !e.shiftKey) {
+        e.preventDefault();
+        ta.blur();
+      }
+    };
+    autoGrow(ta);
+    row.querySelector('.remove-note').onclick = () => {
+      const list = row.parentElement;
+      day.notes.splice(+row.dataset.ni, 1);
+      row.remove();
+      reindexNotes(list);
+      changed();
+    };
+  }
+  function insertNoteRow(day, ni, focus = false) {
+    const list = document.querySelector(`#day-${day.date} .notes-list`),
+      before = list.children[ni];
+    if (before) before.insertAdjacentHTML('beforebegin', noteRowHtml(day.notes[ni], ni));else list.insertAdjacentHTML('beforeend', noteRowHtml(day.notes[ni], ni));
+    const row = list.children[ni];
+    reindexNotes(list);
+    bindNoteRow(row, day);
+    if (focus) requestAnimationFrame(() => row.querySelector('textarea').focus());
+  }
+  function appendNote(day) {
+    day.notes.push('');
+    insertNoteRow(day, day.notes.length - 1, true);
+    changed();
+  }
+  function bindDays() {
+    $$('.day').forEach(dayEl => {
+      const di = +dayEl.dataset.di,
+        day = doc.days[di];
+      dayEl.querySelector('.datestamp').onclick = () => renameDay(day);
+      dayEl.querySelector('.delete-day').onclick = () => deleteDay(day);
+      const weight = dayEl.querySelector('.weight-input');
+      weight.oninput = () => {
+        const r = readNumber(weight.value);
+        setInvalid(weight, !r.valid);
+        day.weight = r.valid ? r.value : null;
+        changed();
+      };
+      dayEl.querySelectorAll('.food-row').forEach(rowEl => bindFoodRow(rowEl, day));
+      const fq = dayEl.querySelector('.food-quick');
+      autocomplete(fq, 'food', item => {
+        fq.value = `${item.name}${['cal', 'protein', 'carbs', 'fat', 'fiber'].filter(k => isNum(item[k])).map(k => ` ${k}:${item[k]}`).join('')}`;
+      }, v => v.split(/\s+/)[0] || '');
+      fq.onkeydown = e => {
+        if (e.key === 'Enter' && els.ac.classList.contains('hidden')) {
+          e.preventDefault();
+          commitFoodQuick(day, fq);
+        }
+      };
+      dayEl.querySelectorAll('.exercise-row').forEach(rowEl => bindExerciseRow(rowEl, day));
+      const eq = dayEl.querySelector('.ex-quick');
+      autocomplete(eq, 'ex', item => {
+        eq.value = item.name;
+      }, exerciseQuickName);
+      eq.onkeydown = e => {
+        if (e.key === 'Enter' && els.ac.classList.contains('hidden')) {
+          e.preventDefault();
+          commitExQuick(day, eq);
+        }
+      };
+      dayEl.querySelectorAll('.note-row').forEach(row => bindNoteRow(row, day));
+      dayEl.querySelector('.add-note').onclick = () => appendNote(day);
+    });
+  }
+  function autoGrow(x) {
+    x.style.height = 'auto';
+    x.style.height = Math.max(39, x.scrollHeight) + 'px';
+  }
+  function addSet(day, ri) {
+    const row = day.ex[ri],
+      rowEl = document.querySelector(`#day-${day.date} .exercise-row[data-ri="${ri}"]`),
+      button = rowEl.querySelector('.add-set');
+    row.sets.push({});
+    const si = row.sets.length - 1;
+    button.insertAdjacentHTML('beforebegin', setHtml(row.sets[si], si));
+    const setEl = button.previousElementSibling;
+    bindSet(setEl, row, rowEl, day);
+    requestAnimationFrame(() => setEl.querySelector('.set-w').focus());
+    changed();
+  }
+  // Quick-add parsing
+  function parseFood(line) {
+    const tokens = line.trim().split(/\s+/).filter(Boolean),
+      row = {
+        name: '',
+        scale: 1
+      },
+      errors = [];
+    if (!tokens.length) return {
+      row: null,
+      errors: ['empty']
+    };
+    let structured = false,
+      names = [];
+    for (const token of tokens) {
+      const scale = token.match(/^([+-]?(?:\d+(?:\.\d*)?|\.\d+))x$/i);
+      const pair = token.match(/^([^:]+):(.+)$/);
+      if (scale) {
+        structured = true;
+        row.scale = Number(scale[1]);
+        continue;
+      }
+      if (pair) {
+        structured = true;
+        const aliases = {
+            cal: 'cal',
+            kcal: 'cal',
+            p: 'protein',
+            protein: 'protein',
+            c: 'carbs',
+            carbs: 'carbs',
+            f: 'fat',
+            fat: 'fat',
+            fi: 'fiber',
+            fiber: 'fiber'
+          },
+          key = aliases[pair[1].toLowerCase()],
+          num = Number(pair[2]);
+        if (!key || !Number.isFinite(num)) errors.push(token);else row[key] = num;
+        continue;
+      }
+      if (structured) errors.push(token);else names.push(token);
+    }
+    row.name = names.join(' ');
+    if (!row.name) errors.push('missing name');
+    return {
+      row,
+      errors
+    };
+  }
+  function commitFoodQuick(day, input) {
+    const {
+      row,
+      errors
+    } = parseFood(input.value);
+    setInvalid(input, errors.length > 0);
+    if (!row || !row.name) return;
+    if (!['cal', 'protein', 'carbs', 'fat', 'fiber'].some(k => isNum(row[k]))) {
+      const known = foodMemory().find(x => x.name.toLowerCase() === row.name.toLowerCase());
+      if (known) for (const k of ['cal', 'protein', 'carbs', 'fat', 'fiber']) if (isNum(known[k])) row[k] = known[k];
+    }
+    day.food.push(row);
+    appendFoodRow(day);
+    input.value = errors.length ? errors.join(' ') : '';
+    setInvalid(input, errors.length > 0);
+    input.title = errors.length ? `Ignored malformed token(s): ${errors.join(', ')}` : '';
+    changed();
+  }
+  function exerciseQuickName(line) {
+    const tokens = line.trimStart().split(/\s+/).filter(Boolean),
+      name = [];
+    for (const token of tokens) {
+      if (token.includes(':')) break;
+      name.push(token);
+    }
+    return name.join(' ');
+  }
+  function parseExercise(line) {
+    const tokens = line.trim().split(/\s+/).filter(Boolean),
+      row = {
+        name: '',
+        sets: []
+      },
+      errors = [],
+      name = [];
+    if (!tokens.length) return {
+      row: null,
+      errors: ['empty']
+    };
+    let structured = false;
+    for (const token of tokens) {
+      const m = token.match(/^([+-]?(?:\d+(?:\.\d*)?|\.\d+)):([+-]?(?:\d+(?:\.\d*)?|\.\d+))$/);
+      if (m) {
+        structured = true;
+        row.sets.push({
+          w: Number(m[1]),
+          r: Number(m[2])
+        });
+      } else if (structured || token.includes(':')) {
+        structured = true;
+        errors.push(token);
+      } else name.push(token);
+    }
+    row.name = name.join(' ');
+    if (!row.name) errors.push('missing name');
+    return {
+      row,
+      errors
+    };
+  }
+  function commitExQuick(day, input) {
+    const {
+      row,
+      errors
+    } = parseExercise(input.value);
+    setInvalid(input, errors.length > 0);
+    if (!row || !row.name) return;
+    day.ex.push(row);
+    appendExerciseRow(day);
+    input.value = errors.length ? errors.join(' ') : '';
+    setInvalid(input, errors.length > 0);
+    input.title = errors.length ? `Ignored malformed set(s): ${errors.join(', ')}` : '';
+    closeAC();
+    input.blur();
+    changed();
+  }
+  function renameDay(day) {
+    const value = prompt('Change date (YYYYMMDD):', day.date);
+    if (value === null || value === day.date) return;
+    if (!validDate(value)) {
+      message('Invalid date', 'Use a real date in YYYYMMDD form. Nothing was changed.');
+      return;
+    }
+    if (doc.days.some(d => d !== day && d.date === value)) {
+      message('Date already exists', 'That date is already in the logbook. Nothing was changed.');
+      return;
+    }
+    day.date = value;
+    render({
+      scrollDate: value
+    });
+    changed();
+  }
+  function deleteDay(day) {
+    if (!confirm(`Delete ${displayDate(day.date)} and all of its entries?`)) return;
+    doc.days.splice(doc.days.indexOf(day), 1);
+    render();
+    changed();
+  }
+  function newDay() {
+    const date = today(),
+      existing = doc.days.find(d => d.date === date);
+    if (existing) {
+      document.querySelector(`#day-${date}`)?.scrollIntoView({
+        behavior: 'smooth',
+        block: 'center'
+      });
+      return;
+    }
+    doc.days.push(emptyDay(date));
+    render({
+      scrollDate: date
+    });
+    changed();
+  }
+  addEventListener('keydown', e => {
+    if (e.shiftKey && e.key === 'Enter' && !e.defaultPrevented) {
+      e.preventDefault();
+      newDay();
+    }
+  });
+  // Revision-safe saving and conflict handling
+  function cleanForSave() {
+    const copy = structuredClone(doc);
+    copy.days = copy.days.map(day => ({
+      ...day,
+      food: day.food.filter(r => r.name.trim() || ['cal', 'protein', 'carbs', 'fat', 'fiber'].some(k => isNum(r[k]))).map(r => {
+        const out = {
+          name: r.name.trim(),
+          scale: isNum(r.scale) ? r.scale : 1
+        };
+        for (const k of ['cal', 'protein', 'carbs', 'fat', 'fiber']) if (isNum(r[k])) out[k] = r[k];
+        return out;
+      }),
+      ex: day.ex.filter(r => r.name.trim() || r.sets.some(s => isNum(s.w) || isNum(s.r))).map(r => ({
+        name: r.name.trim(),
+        sets: r.sets.filter(s => isNum(s.w) || isNum(s.r)).map(s => {
+          const o = {};
+          if (isNum(s.w)) o.w = s.w;
+          if (isNum(s.r)) o.r = s.r;
+          return o;
+        })
+      })),
+      notes: day.notes.map(x => x.trim()).filter(Boolean)
+    })).sort((a, b) => a.date.localeCompare(b.date));
+    return copy;
+  }
+  function changed() {
+    if (!loaded) return;
+    dirty = true;
+    changedDuringSave = saving;
+    setStatus(saving ? 'saving…' : 'NOT SAVED');
+    clearTimeout(plotTimer);
+    plotTimer = setTimeout(drawAllPlots, 350);
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(push, 700);
+  }
+  async function push() {
+    if (!loaded || !dirty || saving || conflictCopy) return;
+    saving = true;
+    changedDuringSave = false;
+    setStatus('saving…');
+    const outgoing = cleanForSave();
+    try {
+      const response = await fetch('/logbook.json', {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          'If-Match': `"${baseRev}"`
+        },
+        body: JSON.stringify(outgoing)
+      });
+      if (response.status === 409) {
+        const body = await response.json();
+        conflictCopy = body.document;
+        baseRev = body.rev;
+        saving = false;
+        setStatus('conflict');
+        els.conflict.showModal();
+        return;
+      }
+      if (!response.ok) {
+        let body = {};
+        try {
+          body = await response.json();
+        } catch {}
+        throw new Error(body.error || `save failed (${response.status})`);
+      }
+      const saved = await response.json();
+      baseRev = saved.rev;
+      doc.rev = saved.rev;
+      doc.saved = saved.saved;
+      dirty = changedDuringSave;
+      retryMs = 1000;
+      saving = false;
+      if (dirty) {
+        setStatus('NOT SAVED');
+        saveTimer = setTimeout(push, 150);
+      } else setStatus('saved');
+    } catch (err) {
+      saving = false;
+      dirty = true;
+      setStatus('NOT SAVED');
+      scheduleRetry();
+      console.error(err);
+    }
+  }
+  function scheduleRetry() {
+    clearTimeout(retryTimer);
+    retryTimer = setTimeout(push, retryMs);
+    retryMs = Math.min(retryMs * 2, 30000);
+  }
+  addEventListener('online', push);
+  addEventListener('focus', push);
+  addEventListener('beforeunload', e => {
+    if (dirty || saving) {
+      e.preventDefault();
+      e.returnValue = '';
+    }
+  });
+  $('#loadTheirs').onclick = () => {
+    doc = conflictCopy || emptyDoc();
+    baseRev = doc.rev || 0;
+    conflictCopy = null;
+    dirty = false;
+    els.conflict.close();
+    restoreChartRange();
+    applyTheme();
+    render();
+    setStatus('saved');
+  };
+  $('#keepMine').onclick = () => {
+    conflictCopy = null;
+    dirty = true;
+    els.conflict.close();
+    setStatus('NOT SAVED');
+    push();
+  };
+  // Sticky dashboard controls and date ranges
+  function configureExercisePicker(slot, names) {
+    const suffix = slot === 1 ? '' : String(slot),
+      exKey = `ex${suffix}`,
+      opKey = `op${suffix}`,
+      axKey = `ax${suffix}`,
+      picker = $(`#exPicker${slot}`),
+      prior = doc.prefs.dash[exKey];
+    if (!names.length) {
+      picker.innerHTML = '<option value="">no exercises</option>';
+      doc.prefs.dash[exKey] = '';
+    } else {
+      picker.innerHTML = names.map(n => `<option value="${esc(n)}">${esc(n)}</option>`).join('');
+      doc.prefs.dash[exKey] = names.includes(prior) ? prior : names[Math.min(slot - 1, names.length - 1)];
+      picker.value = doc.prefs.dash[exKey];
+    }
+    doc.prefs.dash[opKey] ??= 'localmax';
+    doc.prefs.dash[axKey] ??= slot === 1 ? 'w' : 'r';
+    $(`#opPicker${slot}`).value = doc.prefs.dash[opKey];
+    $(`#axPicker${slot}`).value = doc.prefs.dash[axKey];
+  }
+  function updatePickers() {
+    const names = exMemory().map(x => x.name);
+    configureExercisePicker(1, names);
+    configureExercisePicker(2, names);
+  }
+  for (const slot of [1, 2]) for (const id of [`exPicker${slot}`, `opPicker${slot}`, `axPicker${slot}`]) $("#" + id).onchange = () => {
+    const suffix = slot === 1 ? '' : String(slot);
+    doc.prefs.dash = {
+      ...doc.prefs.dash,
+      [`ex${suffix}`]: $(`#exPicker${slot}`).value,
+      [`op${suffix}`]: $(`#opPicker${slot}`).value,
+      [`ax${suffix}`]: $(`#axPicker${slot}`).value
+    };
+    drawAllPlots();
+    changed();
+  };
+  function dayDate(s) {
+    return new Date(+s.slice(0, 4), +s.slice(4, 6) - 1, +s.slice(6, 8));
+  }
+  function compactDate(d) {
+    const p = n => String(n).padStart(2, '0');
+    return `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}`;
+  }
+  function inputDate(s) {
+    return s ? `${s.slice(0, 4)}-${s.slice(4, 6)}-${s.slice(6, 8)}` : '';
+  }
+  function rangeBounds() {
+    const dates = doc.days.map(d => d.date).filter(validDate).sort();
+    return dates.length ? {
+      min: dates[0],
+      max: dates.at(-1)
+    } : null;
+  }
+  function rangeLabel(from, to) {
+    const f = dayDate(from).toLocaleDateString(undefined, {
+        month: 'short',
+        day: 'numeric',
+        year: 'numeric'
+      }),
+      t = dayDate(to).toLocaleDateString(undefined, {
+        month: 'short',
+        day: 'numeric',
+        year: 'numeric'
+      });
+    return `${f} – ${t}`;
+  }
+  function chartRangeLabel() {
+    return chartRange.mode === 'all' ? 'all dates' : chartRange.mode === '365' ? 'last year' : chartRange.mode === 'custom' ? rangeLabel(chartRange.from, chartRange.to) : `last ${chartRange.mode} days`;
+  }
+  function resolvedChartRange() {
+    if (chartRange.mode === 'all') return {
+      from: null,
+      to: null
+    };
+    if (chartRange.mode === 'custom') return {
+      from: chartRange.from,
+      to: chartRange.to
+    };
+    const days = Number(chartRange.mode),
+      end = dayDate(today()),
+      start = new Date(end);
+    start.setDate(start.getDate() - (days - 1));
+    return {
+      from: compactDate(start),
+      to: compactDate(end)
+    };
+  }
+  function scheduleRangeRollover() {
+    clearTimeout(rangeRolloverTimer);
+    if (!['30', '90', '365'].includes(chartRange.mode)) return;
+    const next = new Date();
+    next.setHours(24, 0, 0, 20);
+    rangeRolloverTimer = setTimeout(() => {
+      drawAllPlots();
+      scheduleRangeRollover();
+    }, next - Date.now());
+  }
+  function restoreChartRange() {
+    const saved = doc?.prefs?.dash?.range;
+    chartRange = saved && ['all', '30', '90', '365', 'custom'].includes(saved.mode) ? structuredClone(saved) : {
+      mode: 'all'
+    };
+    if (chartRange.mode === 'custom' && (!validDate(chartRange.from) || !validDate(chartRange.to) || chartRange.from > chartRange.to)) chartRange = {
+      mode: 'all'
+    };
+    doc.prefs.dash.range = structuredClone(chartRange);
+    $('#rangeButton').textContent = chartRangeLabel();
+    scheduleRangeRollover();
+  }
+  function setChartRange(next) {
+    chartRange = next;
+    doc.prefs.dash.range = structuredClone(next);
+    $('#rangeButton').textContent = chartRangeLabel();
+    $('#rangeDialog').close();
+    drawAllPlots();
+    scheduleRangeRollover();
+    changed();
+  }
+  $('#rangeButton').onclick = () => {
+    const bounds = rangeBounds(),
+      resolved = resolvedChartRange(),
+      from = $('#rangeFrom'),
+      to = $('#rangeTo');
+    from.removeAttribute('min');
+    from.removeAttribute('max');
+    to.removeAttribute('min');
+    to.removeAttribute('max');
+    from.value = inputDate(resolved.from || bounds?.min || '');
+    to.value = inputDate(resolved.to || bounds?.max || '');
+    $('#rangeError').textContent = '';
+    $('#rangeDialog').showModal();
+  };
+  $$('.range-presets button').forEach(button => button.onclick = () => setChartRange({
+    mode: button.dataset.range
+  }));
+  $('#applyRange').onclick = () => {
+    const from = $('#rangeFrom').value.replaceAll('-', ''),
+      to = $('#rangeTo').value.replaceAll('-', ''),
+      error = $('#rangeError');
+    if (!validDate(from) || !validDate(to)) {
+      error.textContent = 'Choose both a start and end date.';
+      return;
+    }
+    if (from > to) {
+      error.textContent = 'The start date must not be after the end date.';
+      return;
+    }
+    error.textContent = '';
+    setChartRange({
+      mode: 'custom',
+      from,
+      to
+    });
+  };
+  // Plot data and canvas rendering
+  function nutritionSeries(key) {
+    return doc.days.map(day => {
+      let total = 0,
+        has = false;
+      for (const row of day.food) if (isNum(row[key]) && isNum(row.scale)) {
+        total += row[key] * row.scale;
+        has = true;
+      }
+      return has ? {
+        date: day.date,
+        value: total
+      } : null;
+    }).filter(Boolean);
+  }
+  function exerciseSeries(slot) {
+    const suffix = slot === 1 ? '' : String(slot),
+      dash = doc.prefs.dash,
+      ex = dash[`ex${suffix}`],
+      op = dash[`op${suffix}`],
+      ax = dash[`ax${suffix}`];
+    let running = null;
+    const out = [];
+    for (const day of doc.days) {
+      const values = day.ex.filter(r => r.name === ex).flatMap(r => r.sets).map(s => s[ax]).filter(isNum);
+      if (!values.length) continue;
+      const local = op.endsWith('max') || op === 'max' ? Math.max(...values) : Math.min(...values);
+      let value = local;
+      if (op === 'max') {
+        running = running === null ? local : Math.max(running, local);
+        value = running;
+      } else if (op === 'min') {
+        running = running === null ? local : Math.min(running, local);
+        value = running;
+      }
+      out.push({
+        date: day.date,
+        value
+      });
+    }
+    return out;
+  }
+  const plots = new Map();
+  function drawAllPlots() {
+    if (!doc || !loaded) return;
+    drawPlot($('#weightPlot'), doc.days.filter(d => isNum(d.weight)).map(d => ({
+      date: d.date,
+      value: d.weight
+    })), v => v.toLocaleString(undefined, {
+      maximumFractionDigits: 2
+    }));
+    drawPlot($('#calPlot'), nutritionSeries('cal'), v => Math.round(v).toLocaleString());
+    drawPlot($('#proteinPlot'), nutritionSeries('protein'), v => `${Math.round(v * 10) / 10} g`);
+    drawPlot($('#fiberPlot'), nutritionSeries('fiber'), v => `${Math.round(v * 10) / 10} g`);
+    drawPlot($('#exercisePlot1'), exerciseSeries(1), v => v.toLocaleString(undefined, {
+      maximumFractionDigits: 2
+    }));
+    drawPlot($('#exercisePlot2'), exerciseSeries(2), v => v.toLocaleString(undefined, {
+      maximumFractionDigits: 2
+    }));
+  }
+  function drawPlot(canvas, series, format) {
+    const range = resolvedChartRange();
+    series = series.filter(p => (!range.from || p.date >= range.from) && (!range.to || p.date <= range.to));
+    const card = canvas.closest('.plot-card'),
+      empty = card.querySelector('.plot-empty'),
+      rect = canvas.getBoundingClientRect();
+    card.querySelector('.tooltip').classList.add('hidden');
+    if (!rect.width) return;
+    const ratio = devicePixelRatio || 1,
+      w = Math.max(260, rect.width),
+      h = rect.height || 155;
+    canvas.width = w * ratio;
+    canvas.height = h * ratio;
+    const c = canvas.getContext('2d');
+    c.scale(ratio, ratio);
+    c.clearRect(0, 0, w, h);
+    empty.classList.toggle('hidden', series.length > 0);
+    plots.set(canvas, {
+      series,
+      format,
+      w,
+      h
+    });
+    if (!series.length) return;
+    const style = getComputedStyle(document.documentElement),
+      grid = style.getPropertyValue('--grid'),
+      muted = style.getPropertyValue('--muted'),
+      accent = style.getPropertyValue('--accent');
+    const pad = {
+        l: 44,
+        r: 12,
+        t: 12,
+        b: 28
+      },
+      pw = w - pad.l - pad.r,
+      ph = h - pad.t - pad.b,
+      dates = series.map(p => dayDate(p.date).getTime()),
+      vals = series.map(p => p.value),
+      xmin = range.from ? dayDate(range.from).getTime() : Math.min(...dates),
+      xmax = range.to ? dayDate(range.to).getTime() : Math.max(...dates),
+      rawMin = Math.min(...vals),
+      rawMax = Math.max(...vals),
+      span = rawMax - rawMin || Math.max(Math.abs(rawMax) * .1, 1),
+      ymin = rawMin - span * .12,
+      ymax = rawMax + span * .12,
+      x = t => pad.l + (xmax === xmin ? .5 : (t - xmin) / (xmax - xmin)) * pw,
+      y = v => pad.t + (1 - (v - ymin) / (ymax - ymin)) * ph;
+    c.lineWidth = 1;
+    c.font = '10px ' + style.getPropertyValue('--sans');
+    c.fillStyle = muted;
+    c.strokeStyle = grid;
+    c.textAlign = 'right';
+    c.textBaseline = 'middle';
+    for (let i = 0; i < 4; i++) {
+      const yy = pad.t + ph * i / 3,
+        val = ymax - (ymax - ymin) * i / 3;
+      c.beginPath();
+      c.moveTo(pad.l, yy);
+      c.lineTo(w - pad.r, yy);
+      c.stroke();
+      c.fillText(format(val), pad.l - 6, yy);
+    }
+    c.textBaseline = 'top';
+    c.textAlign = 'center';
+    const first = dayDate(range.from || series[0].date),
+      last = dayDate(range.to || series.at(-1).date);
+    c.fillText(first.toLocaleDateString(undefined, {
+      month: 'short',
+      day: 'numeric'
+    }), pad.l, h - pad.b + 7);
+    if (xmax !== xmin) c.fillText(last.toLocaleDateString(undefined, {
+      month: 'short',
+      day: 'numeric'
+    }), w - pad.r, h - pad.b + 7);
+    c.strokeStyle = accent;
+    c.lineWidth = 2;
+    c.lineJoin = 'round';
+    c.lineCap = 'round';
+    c.beginPath();
+    series.forEach((p, i) => {
+      const xx = x(dayDate(p.date).getTime()),
+        yy = y(p.value);
+      i ? c.lineTo(xx, yy) : c.moveTo(xx, yy);
+    });
+    c.stroke();
+    Object.assign(plots.get(canvas), {
+      coords: series.map(p => ({
+        x: x(dayDate(p.date).getTime()),
+        y: y(p.value),
+        p
+      })),
+      context: c,
+      accent,
+      ring: style.getPropertyValue('--paper2'),
+      base: c.getImageData(0, 0, canvas.width, canvas.height)
+    });
+    if (!canvas.dataset.bound) {
+      canvas.dataset.bound = '1';
+      canvas.addEventListener('pointermove', plotHover);
+      canvas.addEventListener('pointerleave', hideTooltip);
+    }
+  }
+  function restorePlot(info) {
+    if (!info?.base) return;
+    info.context.save();
+    info.context.setTransform(1, 0, 0, 1, 0, 0);
+    info.context.putImageData(info.base, 0, 0);
+    info.context.restore();
+  }
+  function plotHover(e) {
+    const info = plots.get(e.currentTarget);
+    if (!info?.coords?.length) return;
+    const r = e.currentTarget.getBoundingClientRect(),
+      mx = e.clientX - r.left,
+      nearest = info.coords.reduce((a, b) => Math.abs(b.x - mx) < Math.abs(a.x - mx) ? b : a),
+      tip = e.currentTarget.closest('.plot-card').querySelector('.tooltip');
+    restorePlot(info);
+    info.context.save();
+    info.context.fillStyle = info.accent;
+    info.context.strokeStyle = info.ring;
+    info.context.lineWidth = 2;
+    info.context.beginPath();
+    info.context.arc(nearest.x, nearest.y, 4.5, 0, Math.PI * 2);
+    info.context.fill();
+    info.context.stroke();
+    info.context.restore();
+    tip.textContent = `${displayDate(nearest.p.date)} · ${info.format(nearest.p.value)}`;
+    tip.style.left = `${nearest.x}px`;
+    tip.style.top = `${nearest.y + 47}px`;
+    tip.classList.remove('hidden');
+  }
+  function hideTooltip(e) {
+    const info = plots.get(e.currentTarget);
+    restorePlot(info);
+    e.currentTarget.closest('.plot-card').querySelector('.tooltip').classList.add('hidden');
+  }
+  new ResizeObserver(() => drawAllPlots()).observe($('.dashboard'));
+  // Import, export, and startup
+  $('#exportButton').onclick = () => {
+    const blob = new Blob([JSON.stringify(cleanForSave(), null, 2) + '\n'], {
+        type: 'application/json'
+      }),
+      a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `logbook-${today()}.json`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  };
+  $('#importButton').onclick = () => $('#importFile').click();
+  $('#importFile').onchange = async e => {
+    const file = e.target.files[0];
+    e.target.value = '';
+    if (!file) return;
+    try {
+      const candidate = JSON.parse(await file.text());
+      validateDocument(candidate);
+      if (!confirm(`Replace the open notebook with ${candidate.days.length} imported day(s)?`)) return;
+      doc = candidate;
+      restoreChartRange();
+      applyTheme();
+      render();
+      changed();
+    } catch (err) {
+      message('Import failed', err.message);
+    }
+  };
+  async function load() {
+    setStatus('loading…');
+    try {
+      const response = await fetch('/logbook.json', {
+        cache: 'no-store'
+      });
+      if (response.status === 404) {
+        doc = emptyDoc();
+        baseRev = 0;
+      } else {
+        if (!response.ok) {
+          let detail = '';
+          try {
+            detail = (await response.json()).error;
+          } catch {}
+          throw new Error(detail || `server returned ${response.status}`);
+        }
+        doc = await response.json();
+        if (doc.app !== 'logbook' || doc.version !== VERSION) throw new Error(`This app requires schema version ${VERSION}. The file was not loaded.`);
+        baseRev = doc.rev || 0;
+      }
+      loaded = true;
+      els.loading.classList.add('hidden');
+      els.app.classList.remove('hidden');
+      restoreChartRange();
+      applyTheme();
+      render();
+      setStatus(response.status === 404 ? 'NOT SAVED' : 'saved');
+      dirty = response.status === 404;
+      if (dirty) saveTimer = setTimeout(push, 700);
+      requestAnimationFrame(() => {
+        els.notebook.scrollTop = els.notebook.scrollHeight;
+        scrollTo(0, document.body.scrollHeight);
+      });
+    } catch (err) {
+      els.loading.innerHTML = `<div class="fatal"><h2>Logbook was not loaded</h2><p>${esc(err.message)}</p><p>The existing data has not been changed. Fix the server or data file, then reload this page.</p></div>`;
+    }
+  }
+  if (location.protocol === 'file:') {
+    els.loading.classList.add('hidden');
+    $('#fileGate').classList.remove('hidden');
+  } else load();
+})();
+  </script>
+</body>
+</html>
